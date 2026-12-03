@@ -12,6 +12,9 @@ OverlayManager::OverlayManager() :
     m_FontData(Path::readDataFile("ModeSeven.ttf"))
 {
     memset(m_Overlays, 0, sizeof(m_Overlays));
+    m_TimerText[0] = 0;
+    m_StatsText[0] = 0;
+    m_StatsEnabled = false;
 
     m_Overlays[OverlayType::OverlayDebug].color = {0xD0, 0xD0, 0x00, 0xFF};
     m_Overlays[OverlayType::OverlayDebug].fontSize = 20;
@@ -107,6 +110,72 @@ void OverlayManager::setOverlayState(OverlayType type, bool enabled)
         }
 
         notifyOverlayUpdated(type);
+    }
+}
+
+void OverlayManager::setTimerText(const char* text)
+{
+    {
+        QMutexLocker lock(&m_DebugLock);
+        SDL_utf8strlcpy(m_TimerText, text ? text : "", sizeof(m_TimerText));
+    }
+    refreshDebugOverlay();
+}
+
+void OverlayManager::setStatsText(const char* text)
+{
+    {
+        QMutexLocker lock(&m_DebugLock);
+        SDL_utf8strlcpy(m_StatsText, text ? text : "", sizeof(m_StatsText));
+    }
+    refreshDebugOverlay();
+}
+
+void OverlayManager::setStatsEnabled(bool enabled)
+{
+    {
+        QMutexLocker lock(&m_DebugLock);
+        m_StatsEnabled = enabled;
+        if (!enabled) {
+            m_StatsText[0] = 0;
+        }
+    }
+    refreshDebugOverlay();
+}
+
+bool OverlayManager::isStatsEnabled()
+{
+    return m_StatsEnabled;
+}
+
+void OverlayManager::refreshDebugOverlay()
+{
+    QMutexLocker lock(&m_DebugLock);
+    bool hasTimer = m_TimerText[0] != 0;
+    bool hasStats = m_StatsEnabled && m_StatsText[0] != 0;
+
+    if (!hasTimer && !m_StatsEnabled) {
+        setOverlayState(OverlayType::OverlayDebug, false);
+        return;
+    }
+
+    char* out = m_Overlays[OverlayType::OverlayDebug].text;
+    size_t outSize = sizeof(m_Overlays[0].text);
+    if (hasTimer && hasStats) {
+        SDL_snprintf(out, outSize, "%s\n%s", m_TimerText, m_StatsText);
+    }
+    else if (hasTimer) {
+        SDL_utf8strlcpy(out, m_TimerText, outSize);
+    }
+    else {
+        SDL_utf8strlcpy(out, m_StatsText, outSize);
+    }
+
+    if (!m_Overlays[OverlayType::OverlayDebug].enabled) {
+        setOverlayState(OverlayType::OverlayDebug, true);
+    }
+    else {
+        setOverlayTextUpdated(OverlayType::OverlayDebug);
     }
 }
 

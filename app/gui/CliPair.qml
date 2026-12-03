@@ -12,15 +12,17 @@ Item {
         stageLabel.text = qsTr("Pairing... Please enter '%1' on %2.").arg(pin).arg(pcName)
     }
 
+    // NubePlay: the player app runs pairing in the background, so close right away
+    // instead of waiting for someone to click a dialog. Exit code 0 = paired, 1 = failed.
     function onFailed(message) {
         stageIndicator.visible = false
-        errorDialog.text = message
-        errorDialog.open()
+        console.error("Pairing failed: " + message)
+        Qt.exit(1)
     }
 
     function onSuccess(appName) {
         stageIndicator.visible = false
-        pairCompleteDialog.open()
+        Qt.exit(0)
     }
 
     // Allow user to back out of pairing

@@ -75,9 +75,9 @@ public:
         case Event::ComputerFound:
             if (m_State == StateSeekComputer) {
                 if (event.computer->pairState == NvComputer::PS_PAIRED) {
-                    m_State = StateFailure;
-                    QString msg = QObject::tr("%1 is already paired").arg(event.computer->name);
-                    emit q->failed(msg);
+                    // NubePlay: already paired is fine, the player app just continues
+                    m_State = StateComplete;
+                    emit q->success();
                 }
                 else {
                     Q_ASSERT(!m_PredefinedPin.isEmpty());

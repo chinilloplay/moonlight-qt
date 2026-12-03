@@ -1,4 +1,6 @@
 #include "session.h"
+
+#include <QFile>
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -1821,6 +1823,42 @@ void Session::interrupt()
     SDL_PushEvent(&event);
 }
 
+// NubePlay: shows the player's remaining time in the top-left corner of the stream.
+// The NubePlay player app writes the text (for example "Time left 1:23:45") to the
+// file named by the NUBEPLAY_TIMER_FILE environment variable; we re-read it twice a second.
+static void pollNubePlayTimer(Overlay::OverlayManager& overlayManager)
+{
+    static const QString s_Path = qEnvironmentVariable("NUBEPLAY_TIMER_FILE");
+    static Uint64 s_LastPoll = 0;
+    static QByteArray s_LastText;
+    static Overlay::OverlayManager* s_LastManager = nullptr;
+
+    if (s_Path.isEmpty()) {
+        return;
+    }
+
+    Uint64 now = SDL_GetTicks();
+    if (s_LastManager == &overlayManager && now - s_LastPoll < 500) {
+        return;
+    }
+    if (s_LastManager != &overlayManager) {
+        s_LastManager = &overlayManager;
+        s_LastText = QByteArray("\x01"); // force the first update
+    }
+    s_LastPoll = now;
+
+    QByteArray text;
+    QFile file(s_Path);
+    if (file.open(QIODevice::ReadOnly)) {
+        text = file.read(120).trimmed();
+    }
+
+    if (text != s_LastText) {
+        s_LastText = text;
+        overlayManager.setTimerText(text.constData());
+    }
+}
+
 void Session::exec()
 {
     // If the connection failed, clean up and abort the connection.
@@ -1888,7 +1926,7 @@ void Session::exec()
 #ifdef Q_OS_DARWIN
     std::string windowName = QString(m_Computer->name).toStdString();
 #else
-    std::string windowName = QString(m_Computer->name + " - Moonlight").toStdString();
+    std::string windowName = QString("NubePlay").toStdString();
 #endif
 
     m_Window = SDL_CreateWindow(windowName.c_str(),
@@ -2000,7 +2038,7 @@ void Session::exec()
     RichPresenceManager presence(*m_Preferences, m_App.name);
 
     // Toggle the stats overlay if requested by the user
-    m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
+    m_OverlayManager.setStatsEnabled(m_Preferences->showPerformanceOverlay);
 
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
@@ -2009,6 +2047,8 @@ void Session::exec()
     // because we want to suspend all Qt processing until the stream is over.
     SDL_Event event;
     for (;;) {
+        pollNubePlayTimer(m_OverlayManager);
+
 #if SDL_VERSION_ATLEAST(2, 0, 18) && !defined(STEAM_LINK)
         // SDL 2.0.18 has a proper wait event implementation that uses platform
         // support to block on events rather than polling on Windows, macOS, X11,
