@@ -103,6 +103,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # NubePlay: the program file is called NubePlayStream.exe on players' PCs
+          Rename-Item build/deploy-x64-release/Moonlight.exe NubePlayStream.exe
           Compress-Archive -Path build/deploy-x64-release/* -DestinationPath NubePlay-Moonlight-Windows-x64.zip -Force
           gh release delete nubeplay-latest --yes --cleanup-tag -R "${{ github.repository }}"
           gh release create nubeplay-latest NubePlay-Moonlight-Windows-x64.zip -R "${{ github.repository }}" --title "NubePlay Moonlight (latest)" --notes "Built automatically from master." --target "${{ github.sha }}"

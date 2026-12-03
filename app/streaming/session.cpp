@@ -1825,7 +1825,7 @@ void Session::interrupt()
 
 // NubePlay: shows the player's remaining time in the top-left corner of the stream.
 // The NubePlay player app writes the text (for example "Time left 1:23:45") to the
-// file named by the NUBEPLAY_TIMER_FILE environment variable; we re-read it twice a second.
+// file named by the NUBEPLAY_TIMER_FILE environment variable; we re-read it once a second.
 static void pollNubePlayTimer(Overlay::OverlayManager& overlayManager)
 {
     static const QString s_Path = qEnvironmentVariable("NUBEPLAY_TIMER_FILE");
@@ -1838,7 +1838,7 @@ static void pollNubePlayTimer(Overlay::OverlayManager& overlayManager)
     }
 
     Uint64 now = SDL_GetTicks();
-    if (s_LastManager == &overlayManager && now - s_LastPoll < 500) {
+    if (s_LastManager == &overlayManager && now - s_LastPoll < 1000) {
         return;
     }
     if (s_LastManager != &overlayManager) {
