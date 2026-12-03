@@ -1,7 +1,7 @@
 ---
 name: Build - Windows and macOS
 permissions:
-  contents: read
+  contents: write
 
 on:
   workflow_call:
@@ -96,6 +96,16 @@ jobs:
           name: Moonlight-${{ runner.os }}-x64-${{ env.CI_VERSION }}
           path: build/deploy-x64-release/*
           if-no-files-found: error
+
+      - name: Publish NubePlay release (Windows x64)
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path build/deploy-x64-release/* -DestinationPath NubePlay-Moonlight-Windows-x64.zip -Force
+          gh release delete nubeplay-latest --yes --cleanup-tag -R "${{ github.repository }}"
+          gh release create nubeplay-latest NubePlay-Moonlight-Windows-x64.zip -R "${{ github.repository }}" --title "NubePlay Moonlight (latest)" --notes "Built automatically from master." --target "${{ github.sha }}"
 
       - name: Upload Binaries (Windows arm64)
         uses: actions/upload-artifact@v6
